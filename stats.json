@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-11-28",
+  "updatedAt": "2026-11-29",
   "specialists": 14,
   "mcpServers": 11,
   "jobs": 20,
@@ -8,6 +8,6 @@
   "commits": 357,
   "firstCommit": "2026-11-02",
   "linesOfCode": 41840,
-  "notes": 529,
-  "links": 3300
+  "notes": 530,
+  "links": 3306
 }
