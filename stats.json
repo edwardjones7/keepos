@@ -1,13 +1,13 @@
 {
-  "updatedAt": "2026-11-30",
+  "updatedAt": "2026-12-01",
   "specialists": 14,
   "mcpServers": 11,
   "jobs": 20,
   "haikuJobs": 9,
   "tests": 251,
-  "commits": 369,
+  "commits": 370,
   "firstCommit": "2026-11-02",
-  "linesOfCode": 42614,
-  "notes": 538,
-  "links": 3336
+  "linesOfCode": 42651,
+  "notes": 539,
+  "links": 3338
 }
