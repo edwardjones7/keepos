@@ -4,10 +4,10 @@
   "mcpServers": 11,
   "jobs": 20,
   "haikuJobs": 9,
-  "tests": 253,
-  "commits": 392,
+  "tests": 256,
+  "commits": 393,
   "firstCommit": "2026-11-02",
-  "linesOfCode": 46010,
+  "linesOfCode": 46180,
   "notes": 587,
   "links": 3482
 }
