@@ -1,3 +1,9 @@
-node_modules/
+# No trailing slash: dev mode links node_modules into its worktree, and a link is not a folder.
+node_modules
+.env
+data/
 *.log
-brain.html
+mcp.json
+
+# Local agent coordination scratch file (see AGENTS.md)
+.agents/

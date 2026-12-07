@@ -1,0 +1,38 @@
+{
+  "name": "keepos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An always-on personal agent that lives in your Obsidian vault: headless Claude Code, specialist agents, scheduled jobs and a dashboard.",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "job": "tsx --env-file-if-exists=.env src/run-job.ts",
+    "ask": "tsx --env-file-if-exists=.env src/ask.ts",
+    "stats": "tsx --env-file-if-exists=.env src/stats.ts",
+    "shots": "tsx --env-file-if-exists=.env src/shots.ts",
+    "preview": "tsx src/preview.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --env-file=.env.test --import tsx --test \"src/**/*.test.ts\"",
+    "deploy": "bash deploy/deploy.sh"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@playwright/mcp": "0.0.83",
+    "@vercel/blob": "^2.8.2",
+    "grammy": "^1.46.0",
+    "imapflow": "^2.10.0",
+    "mailparser": "^3.14.1",
+    "node-cron": "^4.6.0",
+    "playwright": "1.64.0-alpha-1790635538000",
+    "snaptrade-typescript-sdk": "13.2.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@types/node-cron": "^3.0.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}
