@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e0f11">
+<title>Rook · Live browser</title>
+<script>
+// Same rule as the dashboard: dark (Obsidian) unless the owner picked light there.
+{ let saved = null; try { saved = localStorage.getItem("keepos.theme"); } catch {} document.documentElement.dataset.theme = saved === "light" ? "light" : "dark"; }
+</script>
+<style>
+/* Same obsidian-and-blue tokens as the dashboard (index.html). */
+:root {
+  --bg: #f0efeb; --surface: #fbfaf7; --surface-2: #e9e7e1; --border: #dbd8d0;
+  --text: #1e1b16; --text-2: #5a5347; --text-3: #766d60;
+  --accent: #1f5fd6; --accent-ink: #174bab; --accent-soft: #e3ecfc; --on-accent: #ffffff;
+  --good: #1f9d57; --critical-ink: #b0302a;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0e0f11; --surface: #16171a; --surface-2: #1e2024; --border: #27292e;
+    --text: #ecebe8; --text-2: #c0c2c6; --text-3: #9a9ca1;
+    --accent: #4d8dff; --accent-ink: #8cb4ff; --accent-soft: #121c30; --on-accent: #050b18;
+    --good: #5cc98a; --critical-ink: #ff9d95;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0e0f11; --surface: #16171a; --surface-2: #1e2024; --border: #27292e;
+  --text: #ecebe8; --text-2: #c0c2c6; --text-3: #9a9ca1;
+  --accent: #4d8dff; --accent-ink: #8cb4ff; --accent-soft: #121c30; --on-accent: #050b18;
+  --good: #5cc98a; --critical-ink: #ff9d95;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 var(--font); display: flex; flex-direction: column; }
+header { padding: max(12px, env(safe-area-inset-top)) 16px 10px; border-bottom: 1px solid var(--border); background: var(--surface); }
+h1 { margin: 0; font: 600 19px/1.2 var(--display); }
+.why { margin-top: 4px; color: var(--text-2); }
+.why b { color: var(--text); font-weight: 600; }
+.clock { font-variant-numeric: tabular-nums; color: var(--accent-ink); }
+.row { display: flex; gap: 8px; align-items: center; }
+.row.tabs { margin-top: 8px; }
+select, input[type=text], input[type=password], input[type=url] {
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--surface-2);
+  border: 1px solid var(--border); border-radius: 10px; padding: 9px 11px;
+}
+button { font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+button:active { transform: translateY(1px); }
+button.primary { background: var(--accent); color: var(--on-accent); border-color: transparent; font-weight: 600; }
+/* The tab renders at exactly this box's size (live.ts emulates it), so the frame shows 1:1 and every
+   gesture is ours: nothing here scrolls or zooms natively. */
+main { flex: 1; min-height: 0; overflow: hidden; touch-action: none; background: var(--surface-2); position: relative; overscroll-behavior: none; }
+#screen { display: block; width: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+main.dropping::after { content: "Drop to upload into the page"; position: absolute; inset: 10px; border: 2px dashed var(--accent); border-radius: 14px; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 70%, transparent); font-weight: 600; }
+.chooser { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.chooser span { flex: 1; }
+.keys button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.home { float: right; color: var(--text-2); text-decoration: none; font-size: 14px; margin-top: 3px; }
+.empty { padding: 40px 20px; text-align: center; color: var(--text-3); }
+footer { padding: 10px 16px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--border); background: var(--surface); display: grid; gap: 8px; }
+.keys { display: flex; gap: 6px; overflow-x: auto; }
+.keys button { padding: 8px 11px; }
+#done { width: 100%; padding: 13px; font-size: 16px; }
+.lock { max-width: 320px; margin: 18vh auto 0; padding: 0 16px; display: grid; gap: 10px; }
+.err { color: var(--critical-ink); min-height: 1.4em; }
+.flash { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.flash.on { opacity: .92; }
+/* The page's text, as real text: the live view is pictures, so this is the only place to select and copy. */
+.sheet { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg); padding: max(12px, env(safe-area-inset-top)) 16px max(12px, env(safe-area-inset-bottom)); gap: 12px; }
+.sheet-head { display: flex; align-items: center; gap: 10px; }
+.sheet-head h2 { flex: 1; margin: 0; font: 600 18px/1.2 var(--display); }
+.sheet section { display: grid; gap: 6px; min-height: 0; }
+.sheet section.grow { flex: 1; grid-template-rows: auto 1fr; }
+.sheet .label { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-3); }
+.sheet .label button { padding: 6px 12px; font-size: 14px; }
+.copytext { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: 14px/1.45 var(--font); white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto; -webkit-user-select: text; user-select: text; }
+.copytext.short { max-height: 30vh; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div id="lock" class="lock" hidden>
+  <h1>Rook</h1>
+  <div class="why">Enter the dashboard PIN to see Hunter's browser.</div>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="PIN">
+  <button class="primary" id="pinGo">Unlock</button>
+  <div class="err" id="pinErr"></div>
+</div>
+
+<div id="app" hidden style="display:contents">
+  <header>
+    <a class="home" href="/">← Dashboard</a>
+    <h1 id="title">Live browser</h1>
+    <div class="why" id="why"></div>
+    <div class="row tabs" id="tabRow" hidden><select id="tabs" aria-label="Tab"></select></div>
+  </header>
+  <main id="main">
+    <img id="screen" alt="Hunter's browser tab" hidden draggable="false">
+    <div class="empty" id="empty">Connecting…</div>
+  </main>
+  <footer>
+    <div class="chooser" id="chooser" hidden><span>The page wants a file.</span><button class="primary" id="pick">Choose file</button><input type="file" id="file" hidden></div>
+    <div class="row">
+      <input id="text" type="text" placeholder="Type into the focused field" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="send">Type</button>
+    </div>
+    <div class="keys">
+      <button data-key="Enter">Enter</button>
+      <button data-key="Backspace">⌫</button>
+      <button data-key="Tab">Tab</button>
+      <button id="drag" aria-pressed="false" title="Swipes drag on the page instead of scrolling: for sliders, slide-to-verify and selecting text to copy">Drag</button>
+      <button id="copy" title="The page's link and text, to copy from. Select on the page with Drag first to pull out just that part.">Copy</button>
+      <button data-scroll="-600">▲ Scroll</button>
+      <button data-scroll="600">▼ Scroll</button>
+      <button id="attach" title="Put a file from this device into the page's upload field">Attach file</button>
+      <button id="back">Back</button>
+      <button id="go">Open URL</button>
+    </div>
+    <button class="primary" id="done" hidden>Done, hand it back</button>
+  </footer>
+</div>
+
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+  <div class="sheet-head"><h2 id="sheetTitle">Copy from the page</h2><button id="sheetClose">Close</button></div>
+  <section><div class="label"><span>Link</span><button data-copy="url">Copy link</button></div><pre class="copytext short" id="cUrl"></pre></section>
+  <section id="cSelWrap"><div class="label"><span>What you selected on the page</span><button data-copy="selection">Copy</button></div><pre class="copytext short" id="cSel"></pre></section>
+  <section class="grow"><div class="label"><span>Everything on the page. Select any part, or copy it all.</span><button data-copy="text">Copy all</button></div><pre class="copytext" id="cText"></pre></section>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let tab = "", stream, handoff = null, poll, dragMode = false;
+
+async function api(path, body) {
+  const res = await fetch(path, { method: body ? "POST" : "GET", headers: { "X-Rook": "1", ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) { showLock(); throw new Error("locked"); }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(j.error || res.statusText);
+  return j;
+}
+
+function flash(msg) {
+  const f = $("flash"); f.textContent = msg; f.classList.add("on");
+  clearTimeout(flash.t); flash.t = setTimeout(() => f.classList.remove("on"), 1600);
+}
+
+function showLock() { $("app").hidden = true; $("lock").hidden = false; clearInterval(poll); stream?.close(); $("pin").focus(); }
+$("pinGo").onclick = async () => {
+  const res = await fetch("/api/login", { method: "POST", headers: { "X-Rook": "1", "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("pin").value }) });
+  const j = await res.json().catch(() => ({}));
+  if (res.ok) { $("lock").hidden = true; start(); return; }
+  $("pinErr").textContent = j.left ? `Wrong PIN. ${j.left} tries left.` : j.retryAfterMs ? `Locked for ${Math.ceil(j.retryAfterMs / 60000)} min.` : "Couldn't sign in.";
+};
+$("pin").onkeydown = (e) => { if (e.key === "Enter") $("pinGo").click(); };
+
+function render(state) {
+  handoff = state.handoff;
+  $("title").textContent = handoff ? "Hunter needs you" : "Live browser";
+  $("done").hidden = !handoff;
+  if (handoff) {
+    const left = Math.max(0, Math.round((handoff.until - Date.now()) / 1000));
+    $("why").innerHTML = "";
+    const b = document.createElement("b"); b.textContent = handoff.reason;
+    const c = document.createElement("span"); c.className = "clock"; c.textContent = ` · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")} left`;
+    $("why").append(b, c);
+  } else {
+    $("why").textContent = "Nobody's waiting on you. You can still look around, or sign in to a job site so Hunter doesn't have to.";
+  }
+  const tabs = state.tabs || [];
+  $("tabRow").hidden = tabs.length < 2;
+  const sel = $("tabs");
+  const opts = tabs.map((t) => `${t.id}\n${t.title || t.url}`).join("|");
+  if (sel.dataset.opts !== opts) {
+    sel.dataset.opts = opts;
+    sel.innerHTML = "";
+    for (const t of tabs) { const o = document.createElement("option"); o.value = t.id; o.textContent = t.title || t.url; sel.append(o); }
+  }
+  if (!tabs.some((t) => t.id === tab)) open(tabs[0]?.id || "");
+  sel.value = tab;
+}
+
+function open(id) {
+  tab = id;
+  stream?.close();
+  stream = undefined;
+  if (!id) { $("screen").hidden = true; $("empty").hidden = false; $("empty").textContent = "No tabs are open."; return; }
+  // Ask for the tab at this box's exact size, so it renders like a page on this device, not a shrunken desktop.
+  const m = $("main"), q = new URLSearchParams({ tab: id, w: m.clientWidth, h: m.clientHeight, dpr: Math.min(devicePixelRatio || 1, 3), mobile: matchMedia("(pointer: coarse)").matches ? "1" : "0" });
+  stream = new EventSource(`/live/stream?${q}`);
+  // Frames that land faster than the phone paints only the newest one, so a burst never queues up behind the screen.
+  let latest = null, painting = 0;
+  stream.onmessage = (e) => {
+    const f = JSON.parse(e.data);
+    if (f.chooser) { $("chooser").hidden = false; $("file").multiple = !!f.chooser.multiple; return; }
+    latest = f.img;
+    if (painting) return;
+    painting = requestAnimationFrame(() => {
+      painting = 0;
+      $("screen").src = `data:image/jpeg;base64,${latest}`;
+      $("screen").hidden = false; $("empty").hidden = true;
+    });
+  };
+  stream.onerror = () => { stream?.close(); stream = undefined; setTimeout(() => { if (tab === id) open(id); }, 2000); };
+}
+$("tabs").onchange = (e) => open(e.target.value);
+
+async function refresh() { try { render(await api("/api/live")); } catch (e) { if (e.message !== "locked") $("empty").textContent = e.message; } }
+
+// One request at a time and in order, so a drag's press, moves and release reach the page as sent.
+// Moves that pile up while one is in flight collapse into the latest.
+let chain = Promise.resolve(), pendingMove = null;
+function drive(input) {
+  if (!tab) return chain;
+  const t = tab;
+  chain = chain.then(() => api("/api/live/input", { tab: t, ...input })).catch((e) => flash(e.message));
+  return chain;
+}
+function move(input) {
+  const queued = pendingMove;
+  pendingMove = input;
+  if (!queued) chain = chain.then(() => { const m = pendingMove; pendingMove = null; return m && api("/api/live/input", { tab, ...m }); }).catch(() => {});
+}
+// Scrolls add up the same way. Sent one by one, a swipe queued a request every 40ms behind a ~150ms
+// round trip, and the page kept scrolling for seconds after the finger stopped.
+let pendingScroll = null;
+function scrollBy(dx, dy, x = 0.5, y = 0.5) {
+  if (!tab || (!dx && !dy)) return;
+  if (pendingScroll) { pendingScroll.dx += dx; pendingScroll.dy += dy; return; }
+  pendingScroll = { type: "scroll", x, y, dx, dy };
+  chain = chain.then(() => { const s = pendingScroll; pendingScroll = null; return s && api("/api/live/input", { tab, ...s }); }).catch(() => {});
+}
+
+const at = (e) => { const r = $("screen").getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, r }; };
+
+// A mouse works the page directly: press, drag, release. On a touch screen a tap clicks and a swipe
+// scrolls the page; with Drag on, a swipe holds the button down instead (sliders, slide-to-verify).
+let g = null;
+const screen = $("screen");
+screen.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  screen.setPointerCapture(e.pointerId);
+  const p = at(e), holds = e.pointerType === "mouse" || dragMode;
+  g = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, holds, moved: false };
+  if (holds) drive({ type: "down", x: p.x, y: p.y });
+});
+screen.addEventListener("pointermove", (e) => {
+  if (!g || e.pointerId !== g.id) return;
+  const p = at(e), dx = e.clientX - g.x, dy = e.clientY - g.y;
+  g.x = e.clientX; g.y = e.clientY;
+  if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 8) g.moved = true;
+  if (g.holds) return move({ type: "move", x: p.x, y: p.y });
+  // Finger up means content up. The tab renders at this box's size, so screen pixels are page pixels.
+  // Small jitters before the finger has really moved stay a tap, not a scroll.
+  if (g.moved) scrollBy(-dx, -dy);
+});
+function endPointer(e, cancelled) {
+  if (!g || e.pointerId !== g.id) return;
+  const p = at(e), was = g;
+  g = null;
+  if (was.holds) return drive({ type: "up", x: p.x, y: p.y });
+  if (!cancelled && !was.moved) drive({ type: "tap", x: p.x, y: p.y });
+}
+screen.addEventListener("pointerup", (e) => endPointer(e, false));
+screen.addEventListener("pointercancel", (e) => endPointer(e, true));
+screen.addEventListener("contextmenu", (e) => e.preventDefault());
+screen.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const p = at(e);
+  scrollBy(e.deltaX, e.deltaY, p.x, p.y);
+}, { passive: false });
+$("drag").onclick = () => { dragMode = !dragMode; $("drag").setAttribute("aria-pressed", String(dragMode)); flash(dragMode ? "Swipes now drag on the page" : "Swipes scroll again"); };
+
+// Files from this device: dropped onto the page, or picked when the page opens its file chooser.
+const MAX_FILE = 15 * 1024 * 1024;
+const asBase64 = (f) => new Promise((ok, fail) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1] || ""); r.onerror = () => fail(r.error); r.readAsDataURL(f); });
+async function packFiles(list) {
+  const files = [...list];
+  if (files.some((f) => f.size > MAX_FILE)) throw new Error("Files have to be under 15 MB.");
+  return Promise.all(files.map(async (f) => ({ name: f.name, data: await asBase64(f) })));
+}
+const m = $("main");
+m.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); m.classList.add("dropping"); } });
+m.addEventListener("dragleave", () => m.classList.remove("dropping"));
+m.addEventListener("drop", async (e) => {
+  e.preventDefault();
+  m.classList.remove("dropping");
+  if (!e.dataTransfer.files.length || !tab) return;
+  const p = at(e);
+  try { flash("Uploading…"); await api("/api/live/drop", { tab, x: p.x, y: p.y, files: await packFiles(e.dataTransfer.files) }); flash("Dropped into the page"); }
+  catch (err) { flash(err.message); }
+});
+$("pick").onclick = () => $("file").click();
+$("attach").onclick = () => $("file").click();
+$("file").onchange = async () => {
+  const list = $("file").files;
+  if (!list.length) return;
+  try { flash("Uploading…"); await api("/api/live/file", { tab, files: await packFiles(list) }); $("chooser").hidden = true; flash("Attached"); }
+  catch (err) { flash(err.message); }
+  $("file").value = "";
+};
+
+// A rotated phone or resized window needs the tab at the new size.
+let resizeTimer;
+addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => tab && open(tab), 400); });
+
+$("send").onclick = async () => {
+  const t = $("text").value;
+  if (!t) return;
+  await drive({ type: "text", text: t });
+  $("text").value = "";
+  flash("Typed");
+};
+$("text").onkeydown = (e) => { if (e.key === "Enter") $("send").click(); };
+for (const b of document.querySelectorAll("[data-key]")) b.onclick = () => drive({ type: "key", key: b.dataset.key });
+for (const b of document.querySelectorAll("[data-scroll]")) b.onclick = () => drive({ type: "scroll", x: 0.5, y: 0.5, dy: Number(b.dataset.scroll) });
+$("back").onclick = () => drive({ type: "back" });
+
+// The dashboard is plain http on the tailnet, where browsers withhold the clipboard API. A hidden
+// textarea and execCommand still work there, as long as it runs inside the tap: the text is already loaded.
+let copied = { url: "", selection: "", text: "" };
+function toClipboard(text) {
+  if (!text) return flash("Nothing to copy");
+  if (window.isSecureContext && navigator.clipboard) return navigator.clipboard.writeText(text).then(() => flash("Copied"), () => flash("Couldn't copy"));
+  const t = document.createElement("textarea");
+  t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+  document.body.append(t); t.select(); t.setSelectionRange(0, text.length);
+  const ok = document.execCommand("copy");
+  t.remove();
+  flash(ok ? "Copied" : "Select the text and copy it");
+}
+$("copy").onclick = async () => {
+  if (!tab) return;
+  const t = tab;
+  try {
+    await chain; // so a drag that just made a selection has reached the page first
+    copied = await api("/api/live/read", { tab: t });
+  } catch (e) { return flash(e.message); }
+  $("cUrl").textContent = copied.url;
+  $("cSel").textContent = copied.selection;
+  $("cSelWrap").hidden = !copied.selection.trim();
+  $("cText").textContent = copied.text || "This page has no text.";
+  $("sheetTitle").textContent = copied.title ? `Copy from “${copied.title}”` : "Copy from the page";
+  $("sheet").hidden = false;
+  $("cText").scrollTop = 0;
+};
+for (const b of document.querySelectorAll("[data-copy]")) b.onclick = () => toClipboard(copied[b.dataset.copy]);
+$("sheetClose").onclick = () => { $("sheet").hidden = true; };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("sheet").hidden) $("sheet").hidden = true; });
+$("go").onclick = () => {
+  const u = prompt("Open which link?", "https://");
+  if (u && /^https:\/\//i.test(u)) drive({ type: "goto", url: u });
+};
+$("done").onclick = async () => {
+  const r = await api("/api/live/done", { note: "" }).catch((e) => ({ error: e.message }));
+  flash(r.ok ? "Handed back" : r.error || "Nobody was waiting anymore");
+  refresh();
+};
+
+function start() {
+  $("app").hidden = false;
+  refresh();
+  clearInterval(poll);
+  poll = setInterval(refresh, 1000);
+}
+start();
+</script>
+</body>
+</html>

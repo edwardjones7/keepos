@@ -62,4 +62,4 @@ The fine dust is decoration. It's a fixed cloud that gives the brain its shape h
 
 MIT. Use it, change it, ship it.
 
-Built by [Elenos](https://elenos.ai).
+Built by [Edward Jones](https://github.com/edwardjones7) as part of [KeepOS](https://github.com/edwardjones7/keepos).

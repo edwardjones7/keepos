@@ -1,0 +1,22 @@
+[Unit]
+Description=Rook second-brain agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=CHANGE_ME
+WorkingDirectory=/home/CHANGE_ME/keepos
+Environment=PATH=/home/CHANGE_ME/.local/bin:/usr/local/bin:/usr/bin:/bin
+# node directly (not `npm start`): npm exits on SIGTERM without waiting, which would cut
+# off the graceful drain in src/index.ts.
+ExecStart=/usr/bin/node --import tsx --env-file-if-exists=.env src/index.ts
+Restart=always
+RestartSec=10
+# Let an in-progress reply finish on restart (src/index.ts drains the queue), and only
+# signal the main process so the claude child it is waiting on is not killed first.
+TimeoutStopSec=180
+KillMode=mixed
+
+[Install]
+WantedBy=multi-user.target

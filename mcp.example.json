@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "gcal": {
+      "command": "npx",
+      "args": ["-y", "@cocal/google-calendar-mcp@2.8.1"],
+      "env": {
+        "GOOGLE_OAUTH_CREDENTIALS": "/home/you/.gmail-mcp/gcp-oauth.keys.json",
+        "GOOGLE_CALENDAR_MCP_TOKEN_PATH": "/home/you/.gmail-mcp/gcal-tokens.json"
+      }
+    },
+    "gmail": {
+      "command": "npx",
+      "args": ["-y", "@gongrzhe/server-gmail-autoauth-mcp@1.1.11"]
+    }
+  }
+}
