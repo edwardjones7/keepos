@@ -4851,7 +4851,7 @@ $("#composer").addEventListener("submit", (e) => {
   renderTray();
   sendChat(text, images);
 });
-const MAX_IMAGES = 6;
+const MAX_IMAGES = 20; // Matches MAX_CHAT_IMAGES in web.ts.
 const MAX_PDF_BYTES = 20 * 1024 * 1024;
 const MAX_SEND_CHARS = 39_000_000; // Just under the server's MAX_CHAT_BODY, which counts the base64.
 const MAX_FILE_BYTES = 25 * 1024 * 1024;
