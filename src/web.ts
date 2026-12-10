@@ -466,7 +466,7 @@ async function dailyNote(date?: string): Promise<DailyNote | undefined> {
 
 // ---------- chat ----------
 
-const MAX_CHAT_IMAGES = 6;
+const MAX_CHAT_IMAGES = 20; // The byte cap below is the real limit; this just stops a stray select-all of a folder.
 const MAX_CHAT_BODY = 40_000_000; // About 30 MB of files as base64. The browser shrinks images and warns before a send would pass this.
 
 /**
